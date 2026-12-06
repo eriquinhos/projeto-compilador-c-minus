@@ -10,6 +10,7 @@
   #include "symtab.h"
 
   int yylex(void);
+  void lexer_reset(void);
   void yyerror(const char *s);
   extern int line_num;
   extern int lexical_error_count;
@@ -62,8 +63,8 @@
     YY_BUFFER_STATE buffer = yy_scan_string(source);
     int token;
 
-    line_num = 1;
     lexical_error_count = 0;
+    lexer_reset();
     while ((token = yylex()) != 0)
       if (token == ID) free(yylval.sval);
     yy_delete_buffer(buffer);
@@ -338,7 +339,7 @@ int main(void) {
     return 1;
   }
 
-  line_num = 1;
+  lexer_reset();
   buffer = yy_scan_string(source);
   resultado = yyparse();
   yy_delete_buffer(buffer);
