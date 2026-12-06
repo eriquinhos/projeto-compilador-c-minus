@@ -1,18 +1,36 @@
-#include <stdio.h>
-#include <stdlib.h>
-
 #ifndef _SYMTAB_H_
 #define _SYMTAB_H_
 
+#include <stdio.h>
+#include "ast.h"
 
-/*Procedimento st_insert insere enumeração de linhas e localizações de memória na tabela de símbolos
-loc = localização de memória é inserida apenas na primeira vez, caso contrário é ignorada */
+typedef enum {
+  VariableSymbol,
+  FunctionSymbol
+} SymbolKind;
 
-void st_insert(char*, int, int);
+typedef struct Symbol {
+  char *name;
+  char *scope;
+  SymbolKind kind;
+  ExpType type;
+  int isArray;
+  int arraySize;
+  int lineno;
+  int builtin;
+  TreeNode *declaration;
+  int *lines;
+  int lineCount;
+  struct Symbol *next;
+} Symbol;
 
-/*Função st_lookup retorna a localização na memória de uma variável ou -1 se não encontrar*/
-int st_lookup(char*);
+void st_init(void);
+int st_insert(const char *name, const char *scope, SymbolKind kind,
+              ExpType type, int isArray, int arraySize, int lineno,
+              TreeNode *declaration);
+Symbol *st_lookup(const char *name, const char *scope);
+Symbol *st_lookupExact(const char *name, const char *scope);
+void st_recordLine(Symbol *symbol, int lineno);
+void printSymTab(FILE *file);
 
-/*Procedimento printSymTab imprime o conteúdo da tabela de símbolos */
-void printSymTab(FILE*);
 #endif

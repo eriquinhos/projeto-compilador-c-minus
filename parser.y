@@ -6,15 +6,69 @@
   #include <stdlib.h>
   #include <stdio.h>
   #include <string.h>
+  #include "semantic.h"
+  #include "symtab.h"
 
   int yylex(void);
   void yyerror(const char *s);
   extern int line_num;
+  extern int lexical_error_count;
   extern char *yytext;
+
+  typedef struct yy_buffer_state *YY_BUFFER_STATE;
+  YY_BUFFER_STATE yy_scan_string(const char *text);
+  void yy_delete_buffer(YY_BUFFER_STATE buffer);
+
+  static char *readSource(void) {
+    size_t capacity = 4096;
+    size_t length = 0;
+    int character;
+    char *source = (char *)malloc(capacity);
+
+    if (source == NULL) {
+      fprintf(stderr, "ERRO: memória insuficiente\n");
+      return NULL;
+    }
+
+    while ((character = getchar()) != EOF) {
+      if (length + 1 >= capacity) {
+        char *larger;
+        capacity *= 2;
+        larger = (char *)realloc(source, capacity);
+        if (larger == NULL) {
+          free(source);
+          fprintf(stderr, "ERRO: memória insuficiente\n");
+          return NULL;
+        }
+        source = larger;
+      }
+      source[length++] = (char)character;
+    }
+    if (ferror(stdin)) {
+      free(source);
+      perror("ERRO: leitura da entrada");
+      return NULL;
+    }
+    source[length] = '\0';
+    return source;
+  }
+
 %}
 
 %code {
   static TreeNode *savedTree;  // raiz da árvore sintática
+
+  static int checkLexicalErrors(const char *source) {
+    YY_BUFFER_STATE buffer = yy_scan_string(source);
+    int token;
+
+    line_num = 1;
+    lexical_error_count = 0;
+    while ((token = yylex()) != 0)
+      if (token == ID) free(yylval.sval);
+    yy_delete_buffer(buffer);
+    return lexical_error_count;
+  }
 
   /* Cria o nó binário usado por operadores aritméticos e relacionais */
   static TreeNode *newOpNode(TreeNode *left, OpType op, TreeNode *right, int lineno) {
@@ -274,11 +328,29 @@ void yyerror(const char *s) {
 }
 
 int main(void) {
-  int resultado = yyparse();
+  char *source = readSource();
+  YY_BUFFER_STATE buffer;
+  int resultado;
+
+  if (source == NULL) return 1;
+  if (checkLexicalErrors(source) != 0) {
+    free(source);
+    return 1;
+  }
+
+  line_num = 1;
+  buffer = yy_scan_string(source);
+  resultado = yyparse();
+  yy_delete_buffer(buffer);
+  free(source);
 
   if (resultado == 0) {
+    int semanticErrors = semanticAnalyze(savedTree);
     printf("Análise sintática concluída.\n\nÁrvore sintática:\n");
     printTree(stdout, savedTree);
+    putchar('\n');
+    printSymTab(stdout);
+    return semanticErrors == 0 ? 0 : 1;
   }
 
   return resultado;
