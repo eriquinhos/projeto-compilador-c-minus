@@ -12,10 +12,12 @@ typedef struct {
   int valid;
 } ExprInfo;
 
-typedef struct ScopeFrame {
+typedef struct ScopeFrame ScopeFrame;
+
+struct ScopeFrame {
   const char *name;
-  struct ScopeFrame *parent;
-} ScopeFrame;
+  ScopeFrame *parent;
+};
 
 static int errorCount;
 static ScopeFrame *currentScope;

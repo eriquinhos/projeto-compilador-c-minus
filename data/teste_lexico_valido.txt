@@ -1,0 +1,34 @@
+int Global;
+int Conta;
+int conta;
+
+int Soma(int Numero, int Outro) {
+  int Total;
+  Total = Numero + Outro;
+  return Total;
+}
+
+int Primeiro(int Vetor[]) {
+  return Vetor[0];
+}
+
+	void main(void) {
+  int Resultado;
+  int Valores[3];
+  int Entrada;
+  Entrada = input();
+  Resultado = Soma(Entrada, 2147483647);
+  Valores[0] = Resultado;
+  /* comentario
+     @ # _ e outros caracteres sao ignorados */
+  if (Resultado < 10) Resultado = Resultado + 1;
+  else Resultado = Resultado - 1;
+  if (Resultado <= 10) Resultado = Resultado * 1;
+  if (Resultado > 0) Resultado = Resultado / 1;
+  if (Resultado >= 1) Resultado = Resultado;
+  if (Resultado == 2) Resultado = Resultado;
+  if (Resultado != 3) Resultado = Resultado;
+  while (Resultado < 4) Resultado = Resultado + 1;
+  output(Primeiro(Valores));
+  return;
+}

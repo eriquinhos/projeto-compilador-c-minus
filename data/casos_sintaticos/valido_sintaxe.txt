@@ -1,0 +1,25 @@
+int Global;
+
+int soma(int a, int b) {
+  int resultado;
+  resultado = a + b * 2;
+  return resultado;
+}
+
+int primeiro(int valores[]) {
+  return valores[0];
+}
+
+void main(void) {
+  int valor;
+  int dados[2];
+  ;
+  valor = soma(input(), 2);
+  dados[0] = valor;
+  if (valor != 0) {
+    valor = valor - 1;
+  } else valor = 0;
+  while (valor < 4) valor = valor + 1;
+  output(primeiro(dados));
+  return;
+}

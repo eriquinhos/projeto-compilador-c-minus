@@ -1,3 +1,10 @@
-3 + 4 * 5
-8 - 2
-10 / 2
+void main(void) {
+  @ # $ ?
+  int _value;
+  ! : . % & | ~ ^
+  int oversized;
+  oversized = 2147483648;
+  /* comentario valido e ignorado */
+  return;
+}
+/* comentario sem fechamento
