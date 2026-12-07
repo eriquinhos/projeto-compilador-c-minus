@@ -62,7 +62,6 @@ GLOSSARY.md
 docs/
 !docs/
 docs/*
-!docs/Projeto Compiladores Turma 2S2026.pdf
 
 # Bison
 parser.output
