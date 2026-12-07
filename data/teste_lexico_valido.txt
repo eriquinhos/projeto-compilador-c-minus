@@ -16,7 +16,11 @@ int Primeiro(int Vetor[]) {
   int Resultado;
   int Valores[3];
   int Entrada;
+  int Int;
+  int While;
   Entrada = input();
+  Int = 0007;
+  While = Int;
   Resultado = Soma(Entrada, 2147483647);
   Valores[0] = Resultado;
   /* comentario

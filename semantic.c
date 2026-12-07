@@ -312,6 +312,35 @@ static void analyzeStatement(TreeNode *node) {
   }
 }
 
+static int statementAlwaysReturns(TreeNode *node);
+
+static int statementListAlwaysReturns(TreeNode *node) {
+  for (; node != NULL; node = node->sibling)
+    if (statementAlwaysReturns(node)) return 1;
+  return 0;
+}
+
+static int statementAlwaysReturns(TreeNode *node) {
+  if (node == NULL || node->nodekind != StmtK) return 0;
+
+  switch (node->kind.stmt) {
+    case ReturnK:
+      return 1;
+
+    case CompoundK:
+      return statementListAlwaysReturns(node->child[1]);
+
+    case IfK:
+      return node->child[2] != NULL &&
+             statementListAlwaysReturns(node->child[1]) &&
+             statementListAlwaysReturns(node->child[2]);
+
+    case WhileK:
+      return 0;
+  }
+  return 0;
+}
+
 static void analyzeFunction(TreeNode *function) {
   TreeNode *parameter;
   Symbol *symbol = st_lookupExact(function->attr.name, GLOBAL_SCOPE);
@@ -347,6 +376,9 @@ static void analyzeFunction(TreeNode *function) {
     analyzeCompound(function->child[1], 1);
   else
     analyzeStatement(function->child[1]);
+  if (!errorCount && function->type != Void &&
+      !statementListAlwaysReturns(function->child[1]))
+    reportError(function->attr.name, function->lineno);
   currentScope = NULL;
 }
 

@@ -1,0 +1,9 @@
+int escolhe(int condicao) {
+  if (condicao) return 1;
+  else return 0;
+}
+
+void main(void) {
+  output(escolhe(input()));
+  return;
+}

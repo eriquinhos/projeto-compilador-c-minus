@@ -19,6 +19,9 @@ void main(void) {
   if (valor != 0) {
     valor = valor - 1;
   } else valor = 0;
+  if (valor < 10)
+    if (valor != 0) valor = valor + 1;
+    else valor = 0;
   while (valor < 4) valor = valor + 1;
   output(primeiro(dados));
   return;

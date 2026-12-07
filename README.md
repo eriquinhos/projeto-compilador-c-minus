@@ -40,6 +40,13 @@ controle:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\test_compiler.ps1
 ```
 
+Para executar os casos salvos relacionados aos apêndices — incluindo os
+programas oficiais de MDC e ordenação:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\test_appendices.ps1
+```
+
 ## Código intermediário
 
 Depois que a análise léxica, sintática e semântica termina sem erros, o

@@ -1,0 +1,7 @@
+int retornoParcial(int condicao) {
+  if (condicao) return 1;
+}
+
+void main(void) {
+  return;
+}

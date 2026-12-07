@@ -1,0 +1,8 @@
+int primeiro(int valores[]) {
+  return valores[0];
+}
+
+void main(void) {
+  output(primeiro(1));
+  return;
+}
