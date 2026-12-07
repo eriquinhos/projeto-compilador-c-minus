@@ -22,18 +22,37 @@ function Invoke-CompilerFileCase {
   )
 
   $previousErrorActionPreference = $ErrorActionPreference
+  $previousConsoleEncoding = [Console]::OutputEncoding
+  $previousPipelineEncoding = $OutputEncoding
+  $utf8NoBom = New-Object System.Text.UTF8Encoding -ArgumentList $false
   $ErrorActionPreference = "Continue"
   try {
+    [Console]::OutputEncoding = $utf8NoBom
+    $OutputEncoding = $utf8NoBom
     $output = Get-Content -Raw -LiteralPath $Path |
       & $compilerPath 2>&1 | Out-String
     $exitCode = $LASTEXITCODE
   }
   finally {
+    [Console]::OutputEncoding = $previousConsoleEncoding
+    $OutputEncoding = $previousPipelineEncoding
     $ErrorActionPreference = $previousErrorActionPreference
   }
 
+  $successMessage = "Compila" + [char]0x00e7 + [char]0x00e3 +
+    "o conclu" + [char]0x00ed + "da sem erros."
   if ($exitCode -ne $ExpectedExitCode) {
     throw "$Name failed: expected exit code $ExpectedExitCode, got $exitCode.`n$output"
+  }
+  if ($ExpectedExitCode -eq 0) {
+    $successIndex = $output.IndexOf($successMessage)
+    $tacIndex = $output.IndexOf("TAC:")
+    if ($successIndex -le $tacIndex) {
+      throw "$Name failed: expected the success message after the TAC.`n$output"
+    }
+  }
+  elseif ($output.Contains($successMessage)) {
+    throw "$Name failed: printed the success message for an invalid program.`n$output"
   }
   foreach ($expected in $ExpectedOutput) {
     if ($output -notmatch [regex]::Escape($expected)) {
@@ -41,7 +60,7 @@ function Invoke-CompilerFileCase {
     }
   }
   foreach ($forbidden in $ForbiddenOutput) {
-    if ($output -match $forbidden) {
+    if ($output -cmatch $forbidden) {
       throw "$Name failed: output must not contain '$forbidden'.`n$output"
     }
   }

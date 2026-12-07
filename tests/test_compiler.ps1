@@ -34,11 +34,23 @@ function Invoke-CompilerCase {
     $ErrorActionPreference = $previousErrorActionPreference
   }
 
+  $successMessage = "Compila" + [char]0x00e7 + [char]0x00e3 +
+    "o conclu" + [char]0x00ed + "da sem erros."
   if ($exitCode -ne $ExpectedExitCode) {
     throw "$Name failed: expected exit code $ExpectedExitCode, got $exitCode.`n$output"
   }
   if ($ExpectedExitCode -ne 0 -and $output -match "TAC:") {
     throw "$Name failed: generated intermediate code for an invalid program.`n$output"
+  }
+  if ($ExpectedExitCode -eq 0) {
+    $successIndex = $output.IndexOf($successMessage)
+    $tacIndex = $output.IndexOf("TAC:")
+    if ($successIndex -le $tacIndex) {
+      throw "$Name failed: expected the success message after the TAC.`n$output"
+    }
+  }
+  elseif ($output.Contains($successMessage)) {
+    throw "$Name failed: printed the success message for an invalid program.`n$output"
   }
   foreach ($expected in $ExpectedOutput) {
     if ($output -notmatch [regex]::Escape($expected)) {

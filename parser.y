@@ -349,13 +349,18 @@ int main(void) {
 
   if (resultado == 0) {
     int semanticErrors = semanticAnalyze(savedTree);
+    int codegenResult;
+
     printf("Análise sintática concluída.\n\n");
     printSymTab(stdout);
     printf("\nÁrvore sintática:\n");
     printTree(stdout, savedTree);
     if (semanticErrors != 0) return 1;
     putchar('\n');
-    return generateIntermediateCode(stdout, savedTree);
+    codegenResult = generateIntermediateCode(stdout, savedTree);
+    if (codegenResult != 0) return codegenResult;
+    printf("\nCompilação concluída sem erros.\n");
+    return 0;
   }
 
   return resultado;
