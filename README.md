@@ -5,10 +5,6 @@ Implementação de um compilador C- utilizando Flex, Bison e código intermediá
 
 - [Requisitos do projeto](./docs/Projeto%20Compiladores%20Turma%202S2026.pdf)
 
-O Tiny mencionado no PDF é usado como exemplo de arquivos Flex/Bison; o
-compilador deste projeto analisa C− e, opcionalmente, gera TAC.
-No TAC, nomes locais recebem prefixos para distinguir variáveis de escopos
-diferentes.
 
 ## Compilação
 
@@ -45,6 +41,12 @@ programas oficiais de MDC e ordenação:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\test_appendices.ps1
+```
+
+Para executar todas as suítes com um único comando:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\test_all.ps1
 ```
 
 ## Código intermediário

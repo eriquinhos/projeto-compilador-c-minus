@@ -79,6 +79,7 @@ Get-ChildItem -LiteralPath $semanticErrors -Filter "erro_*.txt" |
   }
 
 $syntaxValid = Join-Path $syntaxErrors "valido_sintaxe.txt"
+$completeGrammar = Join-Path $syntaxErrors "valido_gramatica_completa.txt"
 $semanticValid = Join-Path $semanticErrors "valido_semantica.txt"
 $conditionalReturns = Join-Path $semanticErrors "valido_retorno_if_else.txt"
 $lexicalValid = Join-Path $dataPath "teste_lexico_valido.txt"
@@ -98,6 +99,9 @@ Invoke-CompilerFileCase "valid syntax sample" $syntaxValid 0 `
     '(?s)Func: soma \(int\).*?Op: \+.*?Id: a.*?Op: \*.*?Id: b.*?Const: 2',
     '(?s)Func: main \(void\).*?If\s+Op: <\s+Id: valor\s+Const: 10\s+If\s+Op: !=\s+Id: valor\s+Const: 0'
   )
+Invoke-CompilerFileCase "all grammar alternatives" $completeGrammar 0 `
+  @("Func: calculo", "Func: atualiza", "Func: semParametros",
+    "Func: main", "TAC:") @("ERRO") -RequireFullOutput
 Invoke-CompilerFileCase "valid semantic sample" $semanticValid 0 `
   @("Func: main", "TAC:") @("ERRO") -RequireFullOutput
 Invoke-CompilerFileCase "non-void conditional returns" $conditionalReturns 0 `

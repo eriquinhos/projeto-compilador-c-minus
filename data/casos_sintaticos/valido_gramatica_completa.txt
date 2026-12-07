@@ -1,0 +1,47 @@
+int Global;
+
+int calculo(int primeiro, int valores[]) {
+  int resultado;
+  resultado = (primeiro + valores[0]) * 2 / 1 - 3;
+  if (resultado <= 0) return resultado;
+  else if (resultado > 0) return resultado;
+  else return 0;
+}
+
+int identidade(int valor) {
+  return valor;
+}
+
+void atualiza(int valor) {
+  if (valor == 0) ;
+  while (valor < 0) valor = valor + 1;
+  return;
+}
+
+void semParametros(void) {
+}
+
+void main(void) {
+  int resultado;
+  int dados[2];
+  resultado = input();
+  dados[0] = resultado;
+  dados[1] = identidade(2);
+  resultado = calculo(resultado, dados);
+  identidade(resultado);
+  Global = resultado;
+  if (resultado < 0) resultado = resultado - 1;
+  else resultado = resultado + 1;
+  if (resultado <= 10) ;
+  if (resultado > 0) resultado = resultado;
+  if (resultado >= 0) resultado = resultado;
+  if (resultado == 1) resultado = resultado;
+  if (resultado != 2) resultado = resultado;
+  while (resultado < 10) {
+    resultado = resultado + 1;
+  }
+  atualiza(resultado);
+  semParametros();
+  output(resultado);
+  return;
+}
