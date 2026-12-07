@@ -19,7 +19,7 @@ if errorlevel 1 exit /b 1
 flex -o lex.yy.c input.l
 if errorlevel 1 exit /b 1
 
-gcc -std=c99 parser.tab.c lex.yy.c ast.c semantic.c symtab.c -o compilador.exe
+gcc -std=c99 parser.tab.c lex.yy.c ast.c semantic.c symtab.c codegen.c -o compilador.exe
 if errorlevel 1 exit /b 1
 
 echo Compilacao concluida: compilador.exe

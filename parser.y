@@ -323,6 +323,8 @@ arg_lista:
 ;
 
 %%
+#include "codegen.h"
+
 void yyerror(const char *s) {
   fprintf(stderr, "ERRO SINTÁTICO: %s LINHA: %d (%s)\n",
           yychar == YYEOF ? "fim de arquivo" : yytext, line_num, s);
@@ -351,7 +353,9 @@ int main(void) {
     printTree(stdout, savedTree);
     putchar('\n');
     printSymTab(stdout);
-    return semanticErrors == 0 ? 0 : 1;
+    if (semanticErrors != 0) return 1;
+    putchar('\n');
+    return generateIntermediateCode(stdout, savedTree);
   }
 
   return resultado;
