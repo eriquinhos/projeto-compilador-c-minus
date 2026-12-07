@@ -16,13 +16,22 @@ typedef struct {
   int value;
 } Operand;
 
+typedef struct CodegenScope {
+  int id;
+  TreeNode *parameters;
+  TreeNode *declarations;
+  struct CodegenScope *parent;
+} CodegenScope;
+
 typedef struct {
   FILE *output;
   int nextTemporary;
   int nextLabel;
+  int nextScope;
   int failed;
   int failureLine;
   const char *failureReason;
+  CodegenScope *scope;
 } Codegen;
 
 static void fail(Codegen *codegen, const char *reason, int lineno) {
@@ -43,6 +52,8 @@ static void emit(Codegen *codegen, const char *format, ...) {
   va_end(arguments);
 }
 
+static void emitIdentifierName(Codegen *codegen, const char *name);
+
 static Operand makeOperand(OperandKind kind, const char *name, int value) {
   Operand operand;
 
@@ -59,7 +70,7 @@ static Operand voidOperand(void) {
 static void emitOperand(Codegen *codegen, Operand operand) {
   switch (operand.kind) {
     case NameOperand:
-      emit(codegen, "%s", operand.name);
+      emitIdentifierName(codegen, operand.name);
       break;
     case IntegerOperand:
       emit(codegen, "%d", operand.value);
@@ -100,6 +111,30 @@ static size_t countSiblings(TreeNode *node) {
   return count;
 }
 
+static int scopeContainsName(TreeNode *declaration, const char *name) {
+  for (; declaration != NULL; declaration = declaration->sibling)
+    if (declaration->attr.name != NULL &&
+        strcmp(declaration->attr.name, name) == 0)
+      return 1;
+  return 0;
+}
+
+static void emitIdentifierName(Codegen *codegen, const char *name) {
+  CodegenScope *scope;
+
+  for (scope = codegen->scope; scope != NULL; scope = scope->parent) {
+    if (scopeContainsName(scope->parameters, name) ||
+        scopeContainsName(scope->declarations, name)) {
+      if (scope->id == 0)
+        emit(codegen, "local_%s", name);
+      else
+        emit(codegen, "block%d_%s", scope->id, name);
+      return;
+    }
+  }
+  emit(codegen, "%s", name);
+}
+
 static Operand generateExpression(Codegen *codegen, TreeNode *node);
 static void generateStatement(Codegen *codegen, TreeNode *node);
 
@@ -121,7 +156,9 @@ static Operand generateIdentifier(Codegen *codegen, TreeNode *node) {
                        newTemporary(codegen, node->lineno));
   emit(codegen, "  ");
   emitOperand(codegen, result);
-  emit(codegen, " = %s[", node->attr.name);
+  emit(codegen, " = ");
+  emitIdentifierName(codegen, node->attr.name);
+  emit(codegen, "[");
   emitOperand(codegen, index);
   emit(codegen, "]\n");
   return result;
@@ -222,7 +259,8 @@ static Operand generateExpression(Codegen *codegen, TreeNode *node) {
       right = generateExpression(codegen, node->child[1]);
       if (codegen->failed) return voidOperand();
 
-      emit(codegen, "  %s", variable->attr.name);
+      emit(codegen, "  ");
+      emitIdentifierName(codegen, variable->attr.name);
       if (isArrayElement) {
         emit(codegen, "[");
         emitOperand(codegen, index);
@@ -261,14 +299,17 @@ static Operand generateExpression(Codegen *codegen, TreeNode *node) {
 }
 
 static void emitVariable(Codegen *codegen, TreeNode *variable,
-                         const char *storage) {
+                         const char *storage, int local) {
   if (variable->attr.name == NULL) {
     fail(codegen, "declaração de variável sem nome", variable->lineno);
     return;
   }
 
-  emit(codegen, "%s %s %s", storage, typeName(variable->type),
-       variable->attr.name);
+  emit(codegen, "%s %s ", storage, typeName(variable->type));
+  if (local)
+    emitIdentifierName(codegen, variable->attr.name);
+  else
+    emit(codegen, "%s", variable->attr.name);
   if (variable->isArray && variable->kind.decl == VarK)
     emit(codegen, "[%d]", variable->arraySize);
   else if (variable->isArray)
@@ -276,8 +317,23 @@ static void emitVariable(Codegen *codegen, TreeNode *variable,
   emit(codegen, "\n");
 }
 
-static void generateCompound(Codegen *codegen, TreeNode *node) {
+static void generateCompound(Codegen *codegen, TreeNode *node,
+                             int functionBody) {
   TreeNode *declaration;
+  CodegenScope blockScope;
+
+  if (functionBody) {
+    codegen->scope->declarations = node->child[0];
+  } else {
+    blockScope.parent = codegen->scope;
+    if (codegen->nextScope == INT_MAX)
+      fail(codegen, "limite de escopos excedido", node->lineno);
+    else
+      blockScope.id = codegen->nextScope++;
+    blockScope.parameters = NULL;
+    blockScope.declarations = node->child[0];
+    if (!codegen->failed) codegen->scope = &blockScope;
+  }
 
   for (declaration = node->child[0];
        declaration != NULL && !codegen->failed;
@@ -285,11 +341,12 @@ static void generateCompound(Codegen *codegen, TreeNode *node) {
     if (declaration->nodekind != DeclK ||
         declaration->kind.decl != VarK) {
       fail(codegen, "declaração local inválida", declaration->lineno);
-      return;
+      break;
     }
-    emitVariable(codegen, declaration, "  var");
+    emitVariable(codegen, declaration, "  var", 1);
   }
   if (!codegen->failed) generateStatement(codegen, node->child[1]);
+  if (!functionBody) codegen->scope = blockScope.parent;
 }
 
 static void generateIf(Codegen *codegen, TreeNode *node) {
@@ -351,7 +408,7 @@ static void generateStatement(Codegen *codegen, TreeNode *node) {
 
     switch (node->kind.stmt) {
       case CompoundK:
-        generateCompound(codegen, node);
+        generateCompound(codegen, node, 0);
         break;
 
       case IfK:
@@ -380,6 +437,7 @@ static void generateStatement(Codegen *codegen, TreeNode *node) {
 
 static void generateFunction(Codegen *codegen, TreeNode *function) {
   TreeNode *parameter;
+  CodegenScope functionScope;
 
   if (function->attr.name == NULL) {
     fail(codegen, "função sem nome", function->lineno);
@@ -388,13 +446,24 @@ static void generateFunction(Codegen *codegen, TreeNode *function) {
 
   emit(codegen, "function %s %s:\n", typeName(function->type),
        function->attr.name);
+  functionScope.id = 0;
+  functionScope.parameters = function->child[0];
+  functionScope.declarations = NULL;
+  functionScope.parent = NULL;
+  codegen->scope = &functionScope;
+  codegen->nextScope = 1;
   for (parameter = function->child[0];
        parameter != NULL && !codegen->failed;
        parameter = parameter->sibling)
-    emitVariable(codegen, parameter, "  param");
+    emitVariable(codegen, parameter, "  param", 1);
 
-  if (!codegen->failed) generateStatement(codegen, function->child[1]);
+  if (!codegen->failed && function->child[1] != NULL &&
+      function->child[1]->kind.stmt == CompoundK)
+    generateCompound(codegen, function->child[1], 1);
+  else if (!codegen->failed)
+    generateStatement(codegen, function->child[1]);
   emit(codegen, "end function\n\n");
+  codegen->scope = NULL;
 }
 
 int generateIntermediateCode(FILE *output, TreeNode *syntaxTree) {
@@ -414,7 +483,7 @@ int generateIntermediateCode(FILE *output, TreeNode *syntaxTree) {
        declaration = declaration->sibling) {
     if (declaration->nodekind == DeclK &&
         declaration->kind.decl == VarK)
-      emitVariable(&codegen, declaration, "global");
+      emitVariable(&codegen, declaration, "global", 0);
   }
   if (!codegen.failed) emit(&codegen, "\n");
 

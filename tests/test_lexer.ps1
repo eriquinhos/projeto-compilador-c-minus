@@ -89,10 +89,18 @@ void main(void) {
 }
 '@
 
+  $identifierWithUnderscore = @'
+void main(void) {
+  int value_name;
+  return;
+}
+'@
+
   Invoke-CompilerCase "valid program and token coverage" $validProgram 0 "Func: main"
-  Invoke-CompilerCase "invalid character and line number" $invalidCharacter 1 "linha 2"
-  Invoke-CompilerCase "integer overflow" $overflowingNumber 1 "intervalo"
-  Invoke-CompilerCase "unclosed block comment" $unclosedComment 1 "linha 2"
+  Invoke-CompilerCase "invalid character and line number" $invalidCharacter 1 "LINHA: 2"
+  Invoke-CompilerCase "integer overflow" $overflowingNumber 1 "999999999999999999999999999999999"
+  Invoke-CompilerCase "unclosed block comment" $unclosedComment 1 "LINHA: 2"
+  Invoke-CompilerCase "identifier cannot contain underscores" $identifierWithUnderscore 1 "_ LINHA: 2"
 }
 finally {
   [Console]::OutputEncoding = $originalConsoleEncoding

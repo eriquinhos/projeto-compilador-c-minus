@@ -13,7 +13,6 @@ int lexical_error_count = 0;
 
 static int column_num = 1;
 static int comment_start_line;
-
 static void trackLocation(void) {
   int i;
 
@@ -46,8 +45,12 @@ static char *copyLexeme(void) {
   return copy;
 }
 
-static void reportLexicalError(const char *message) {
-  fprintf(stderr, "ERRO LÉXICO: %s na linha %d\n", message, yylloc.first_line);
+static void reportLexicalError(const char *lexeme, int lineno,
+                               const char *detail) {
+  fprintf(stderr, "ERRO LÉXICO: %s LINHA: %d",
+          lexeme == NULL ? "?" : lexeme, lineno);
+  if (detail != NULL) fprintf(stderr, " (%s)", detail);
+  fputc('\n', stderr);
   lexical_error_count++;
 }
 
@@ -59,7 +62,7 @@ void lexer_reset(void) {
 
 DIGIT       [0-9]
 NUMBER      {DIGIT}+
-IDENTIFIER  [A-Za-z_][A-Za-z0-9_]*
+IDENTIFIER  [A-Za-z]+
 
 %x COMMENT
 
@@ -100,9 +103,8 @@ IDENTIFIER  [A-Za-z_][A-Za-z0-9_]*
 <COMMENT>"*"    { }
 <COMMENT><<EOF>> {
                   BEGIN(INITIAL);
-                  fprintf(stderr, "ERRO LÉXICO: comentário não fechado na linha %d\n",
-                          comment_start_line);
-                  lexical_error_count++;
+                  reportLexicalError("/*", comment_start_line,
+                                     "comentário não fechado");
                   return YYUNDEF;
                 }
 
@@ -112,7 +114,7 @@ IDENTIFIER  [A-Za-z_][A-Za-z0-9_]*
                   errno = 0;
                   value = strtol(yytext, &end, 10);
                   if (errno == ERANGE || value > INT_MAX || *end != '\0') {
-                    reportLexicalError("número inteiro fora do intervalo");
+                    reportLexicalError(yytext, yylloc.first_line, NULL);
                     return YYUNDEF;
                   }
                   yylval.ival = (int)value;
@@ -122,19 +124,18 @@ IDENTIFIER  [A-Za-z_][A-Za-z0-9_]*
 {IDENTIFIER}    {
                   yylval.sval = copyLexeme();
                   if (yylval.sval == NULL) {
-                    reportLexicalError("memória insuficiente para identificador");
+                    reportLexicalError(yytext, yylloc.first_line,
+                                       "memória insuficiente para identificador");
                     return YYUNDEF;
                   }
                   return ID;
                 }
 
-[ \t\f\v]+      { }
+[ \t]+          { }
 \r\n|\r|\n      { }
 
 .               {
-                  char message[128];
-                  snprintf(message, sizeof(message), "caractere inválido \"%s\"", yytext);
-                  reportLexicalError(message);
+                  reportLexicalError(yytext, yylloc.first_line, NULL);
                   return YYUNDEF;
                 }
 

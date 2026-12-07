@@ -20,7 +20,8 @@ function Invoke-CompilerCase {
     [string]$Name,
     [string]$Source,
     [int]$ExpectedExitCode,
-    [string[]]$ExpectedOutput
+    [string[]]$ExpectedOutput,
+    [string[]]$ExpectedOutputSequence = @()
   )
 
   $previousErrorActionPreference = $ErrorActionPreference
@@ -45,12 +46,21 @@ function Invoke-CompilerCase {
     }
   }
 
+  $lastIndex = -1
+  foreach ($expected in $ExpectedOutputSequence) {
+    $index = $output.IndexOf($expected)
+    if ($index -lt 0 -or $index -le $lastIndex) {
+      throw "$Name failed: output is missing or out of order at '$expected'.`n$output"
+    }
+    $lastIndex = $index
+  }
+
   Write-Output "PASS: $Name"
 }
 
 try {
   $validProgram = @'
-int global_values[2];
+int globalvalues[2];
 
 int soma(int a, int b) {
   return a + b;
@@ -65,7 +75,7 @@ void main(void) {
   int valores[2];
   i = soma(1, 2);
   valores[0] = i * 2 / 1 - 4 + 3;
-  global_values[1] = i;
+  globalvalues[1] = i;
   if (i < 4) i = i + 1;
   else i = i - 1;
   if (i <= 5) i = i;
@@ -77,7 +87,7 @@ void main(void) {
     i = i + 1;
   }
   output(primeiro(valores));
-  output(global_values[1]);
+  output(globalvalues[1]);
   i = input();
   return;
 }
@@ -107,6 +117,13 @@ void main(void) {
 void main(void) {
   int value
   value = 1;
+  return;
+}
+'@
+
+  $identifierWithDigit = @'
+void main(void) {
+  int value1;
   return;
 }
 '@
@@ -187,6 +204,96 @@ void helper(void) {
 }
 '@
 
+  $integerCallStatement = @'
+int identity(void) {
+  return 1;
+}
+
+void main(void) {
+  identity();
+  return;
+}
+'@
+
+  $localShadowsGlobal = @'
+int value;
+
+void main(void) {
+  int value;
+  value = 1;
+  output(value);
+  return;
+}
+'@
+
+  $nestedBlockScopes = @'
+int value;
+
+void main(void) {
+  int value;
+  {
+    int value;
+    value = 2;
+  }
+  value = 1;
+  return;
+}
+'@
+
+  $blockVariableEscapesScope = @'
+void main(void) {
+  {
+    int local;
+    local = 1;
+  }
+  local = 2;
+  return;
+}
+'@
+
+  $functionUsedBeforeDeclaration = @'
+int caller(void) {
+  return callee();
+}
+
+int callee(void) {
+  return 1;
+}
+
+void main(void) {
+  return;
+}
+'@
+
+  $variableUsedBeforeDeclaration = @'
+int reader(void) {
+  return later;
+}
+
+int later;
+
+void main(void) {
+  return;
+}
+'@
+
+  $integerMain = @'
+int main(void) {
+  return 0;
+}
+'@
+
+  $declarationAfterMain = @'
+void main(void) {
+  return;
+}
+
+int after;
+'@
+
+  $gcdProgram = Get-Content -Raw (Join-Path $projectRoot "data\mdc.txt")
+  $sortProgram = Get-Content -Raw (Join-Path $projectRoot "data\sort.txt")
+
   Invoke-CompilerCase -Name "valid program: functions, arrays, operators, control flow and builtins" `
     -Source $validProgram -ExpectedExitCode 0 `
     -ExpectedOutput @(
@@ -195,35 +302,65 @@ void helper(void) {
       "input",
       "output",
       "TAC:",
-      "global int global_values[2]",
+      "global int globalvalues[2]",
       "function int soma:",
-      "param int a",
-      "var int valores[2]",
-      "t0 = a + b",
+      "param int local_a",
+      "var int local_valores[2]",
+      "t0 = local_a + local_b",
       "return t0",
       "call soma, 2",
-      "valores[0] = t",
+      "local_valores[0] = t",
       "call primeiro, 1",
       "call output, 1",
       "ifFalse",
       "goto L",
       "call input, 0"
-    )
+    ) -ExpectedOutputSequence @("Tabela de", "Func: main", "TAC:")
   Invoke-CompilerCase -Name "valid maximum integer" `
     -Source "void main(void) { output(2147483647); return; }" `
     -ExpectedExitCode 0 -ExpectedOutput @("Func: main", "2147483647", "TAC:")
+  Invoke-CompilerCase -Name "integer-returning function call as statement" `
+    -Source $integerCallStatement -ExpectedExitCode 0 `
+    -ExpectedOutput @("TAC:", "call identity, 0")
+  Invoke-CompilerCase -Name "local variable shadows global" `
+    -Source $localShadowsGlobal -ExpectedExitCode 0 `
+    -ExpectedOutput @("global int value", "var int local_value",
+                      "local_value = 1")
+  Invoke-CompilerCase -Name "nested compound has its own scope" `
+    -Source $nestedBlockScopes -ExpectedExitCode 0 `
+    -ExpectedOutput @(
+      "TAC:",
+      "function void main:",
+      "var int local_value",
+      "var int block1_value",
+      "block1_value = 2",
+      "local_value = 1"
+    )
+  Invoke-CompilerCase -Name "block variable is not visible outside its scope" `
+    -Source $blockVariableEscapesScope -ExpectedExitCode 1 `
+    -ExpectedOutput @("ERRO SEM", "local")
+  Invoke-CompilerCase -Name "PDF GCD example including recursion" `
+    -Source $gcdProgram -ExpectedExitCode 0 `
+    -ExpectedOutput @("function int gcd:", "call gcd, 2", "TAC:")
+  Invoke-CompilerCase -Name "PDF selection-sort example with array parameters" `
+    -Source $sortProgram -ExpectedExitCode 0 `
+    -ExpectedOutput @("global int vet[10]", "function int minloc:",
+                      "function void sort:", "param int local_a[]", "call minloc, 3")
   Invoke-CompilerCase -Name "invalid character reports line" `
     -Source $invalidCharacter -ExpectedExitCode 1 `
-    -ExpectedOutput @("ERRO L", "linha 2")
+    -ExpectedOutput @("ERRO L", "@ LINHA: 2")
   Invoke-CompilerCase -Name "integer overflow" `
     -Source $overflowingNumber -ExpectedExitCode 1 `
-    -ExpectedOutput @("intervalo")
+    -ExpectedOutput @("999999999999999999999999999999999", "LINHA: 2")
   Invoke-CompilerCase -Name "unclosed block comment" `
     -Source $unclosedComment -ExpectedExitCode 1 `
-    -ExpectedOutput @("fechado", "linha 2")
+    -ExpectedOutput @("/* LINHA: 2", "fechado")
   Invoke-CompilerCase -Name "syntax error" `
     -Source $invalidSyntax -ExpectedExitCode 1 `
     -ExpectedOutput @("ERRO SINT")
+  Invoke-CompilerCase -Name "identifier cannot contain digits" `
+    -Source $identifierWithDigit -ExpectedExitCode 1 `
+    -ExpectedOutput @("ERRO SINT", "LINHA: 2")
   Invoke-CompilerCase -Name "undeclared variable" `
     -Source $undeclaredVariable -ExpectedExitCode 1 `
     -ExpectedOutput @("ERRO SEM", "missing")
@@ -250,6 +387,18 @@ void helper(void) {
     -ExpectedOutput @("ERRO SEM", "value")
   Invoke-CompilerCase -Name "program requires main" `
     -Source $missingMain -ExpectedExitCode 1 `
+    -ExpectedOutput @("ERRO SEM", "main")
+  Invoke-CompilerCase -Name "function must be declared before use" `
+    -Source $functionUsedBeforeDeclaration -ExpectedExitCode 1 `
+    -ExpectedOutput @("ERRO SEM", "callee")
+  Invoke-CompilerCase -Name "global variable must be declared before use" `
+    -Source $variableUsedBeforeDeclaration -ExpectedExitCode 1 `
+    -ExpectedOutput @("ERRO SEM", "later")
+  Invoke-CompilerCase -Name "main must return void" `
+    -Source $integerMain -ExpectedExitCode 1 `
+    -ExpectedOutput @("ERRO SEM", "main")
+  Invoke-CompilerCase -Name "main must be the final declaration" `
+    -Source $declarationAfterMain -ExpectedExitCode 1 `
     -ExpectedOutput @("ERRO SEM", "main")
 }
 finally {

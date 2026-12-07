@@ -5,6 +5,11 @@ Implementação de um compilador C- utilizando Flex, Bison e código intermediá
 
 - [Requisitos do projeto](./docs/Projeto%20Compiladores%20Turma%202S2026.pdf)
 
+O Tiny mencionado no PDF é usado como exemplo de arquivos Flex/Bison; o
+compilador deste projeto analisa C− e, opcionalmente, gera TAC.
+No TAC, nomes locais recebem prefixos para distinguir variáveis de escopos
+diferentes.
+
 ## Compilação
 
 No terminal do Windows, com MSYS2 instalado em `C:\msys64`, execute:

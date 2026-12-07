@@ -126,10 +126,15 @@ void printSymTab(FILE *file) {
     Symbol *symbol;
     for (symbol = hashTable[i]; symbol != NULL; symbol = symbol->next) {
       int line;
-      fprintf(file, "%-16s %-10s %-8s %-16s ",
+      const char *scopeEnd = strchr(symbol->scope, '#');
+      int scopeLength = scopeEnd == NULL
+                            ? (int)strlen(symbol->scope)
+                            : (int)(scopeEnd - symbol->scope);
+      fprintf(file, "%-16s %-10s %-8s %-16.*s ",
               symbol->name,
               symbol->kind == FunctionSymbol ? "função" : "variável",
               symbol->type == Integer ? "int" : "void",
+              scopeLength,
               symbol->scope);
       if (symbol->builtin)
         fprintf(file, "predefinida");
