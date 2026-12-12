@@ -1,0 +1,4 @@
+void main(void) {
+  /* comentario externo /* comentario interno */ */
+  return;
+}

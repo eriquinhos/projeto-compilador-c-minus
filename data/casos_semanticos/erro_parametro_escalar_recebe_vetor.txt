@@ -1,0 +1,9 @@
+int identidade(int valor) {
+  return valor;
+}
+
+void main(void) {
+  int valores[2];
+  output(identidade(valores));
+  return;
+}

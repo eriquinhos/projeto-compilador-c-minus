@@ -1,0 +1,7 @@
+int numero(void) {
+  return;
+}
+
+void main(void) {
+  return;
+}

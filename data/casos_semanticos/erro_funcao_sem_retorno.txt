@@ -1,0 +1,8 @@
+int semRetorno(void) {
+  int valor;
+  valor = 1;
+}
+
+void main(void) {
+  return;
+}

@@ -1,0 +1,5 @@
+void main(void) {
+  int valor
+  valor = 1;
+  return;
+}

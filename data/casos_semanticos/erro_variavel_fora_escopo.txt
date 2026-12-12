@@ -1,0 +1,8 @@
+void main(void) {
+  {
+    int local;
+    local = 1;
+  }
+  local = 2;
+  return;
+}

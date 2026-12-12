@@ -1,0 +1,8 @@
+void semValor(void) {
+  return;
+}
+
+void main(void) {
+  if (semValor()) ;
+  return;
+}

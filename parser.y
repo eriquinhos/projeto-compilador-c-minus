@@ -10,6 +10,7 @@
   #include "symtab.h"
 
   int yylex(void);
+  void lexer_reset(void);
   void yyerror(const char *s);
   extern int line_num;
   extern int lexical_error_count;
@@ -62,8 +63,8 @@
     YY_BUFFER_STATE buffer = yy_scan_string(source);
     int token;
 
-    line_num = 1;
     lexical_error_count = 0;
+    lexer_reset();
     while ((token = yylex()) != 0)
       if (token == ID) free(yylval.sval);
     yy_delete_buffer(buffer);
@@ -322,6 +323,8 @@ arg_lista:
 ;
 
 %%
+#include "codegen.h"
+
 void yyerror(const char *s) {
   fprintf(stderr, "ERRO SINTÁTICO: %s LINHA: %d (%s)\n",
           yychar == YYEOF ? "fim de arquivo" : yytext, line_num, s);
@@ -338,7 +341,7 @@ int main(void) {
     return 1;
   }
 
-  line_num = 1;
+  lexer_reset();
   buffer = yy_scan_string(source);
   resultado = yyparse();
   yy_delete_buffer(buffer);
@@ -346,11 +349,18 @@ int main(void) {
 
   if (resultado == 0) {
     int semanticErrors = semanticAnalyze(savedTree);
-    printf("Análise sintática concluída.\n\nÁrvore sintática:\n");
-    printTree(stdout, savedTree);
-    putchar('\n');
+    int codegenResult;
+
+    printf("Análise sintática concluída.\n\n");
     printSymTab(stdout);
-    return semanticErrors == 0 ? 0 : 1;
+    printf("\nÁrvore sintática:\n");
+    printTree(stdout, savedTree);
+    if (semanticErrors != 0) return 1;
+    putchar('\n');
+    codegenResult = generateIntermediateCode(stdout, savedTree);
+    if (codegenResult != 0) return codegenResult;
+    printf("\nCompilação concluída sem erros.\n");
+    return 0;
   }
 
   return resultado;

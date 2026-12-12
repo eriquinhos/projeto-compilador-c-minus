@@ -1,0 +1,33 @@
+int Global;
+
+int identidade(int valor) {
+  return valor;
+}
+
+int primeiro(int valores[]) {
+  return valores[0];
+}
+
+void exibe(int valor) {
+  output(valor);
+  return;
+}
+
+void main(void) {
+  int valor;
+  int dados[2];
+  valor = input();
+  Global = identidade(valor);
+  dados[0] = Global;
+  {
+    int valor;
+    valor = 1;
+    dados[1] = valor;
+  }
+  valor = primeiro(dados);
+  if (valor < 10) valor = valor + 1;
+  else valor = valor - 1;
+  while (valor < 10) valor = valor + 1;
+  exibe(valor);
+  return;
+}

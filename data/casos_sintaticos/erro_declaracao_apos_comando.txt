@@ -1,0 +1,6 @@
+void main(void) {
+  int primeiro;
+  primeiro = 1;
+  int depois;
+  return;
+}

@@ -1,0 +1,11 @@
+int chama(void) {
+  return depois();
+}
+
+int depois(void) {
+  return 1;
+}
+
+void main(void) {
+  return;
+}

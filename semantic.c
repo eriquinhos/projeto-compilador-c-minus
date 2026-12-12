@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "semantic.h"
 #include "symtab.h"
@@ -11,9 +12,27 @@ typedef struct {
   int valid;
 } ExprInfo;
 
+typedef struct ScopeFrame ScopeFrame;
+
+struct ScopeFrame {
+  const char *name;
+  ScopeFrame *parent;
+};
+
 static int errorCount;
-static const char *currentScope;
+static ScopeFrame *currentScope;
 static TreeNode *currentFunction;
+static unsigned long nextBlockScope;
+
+static Symbol *lookupVisible(const char *name) {
+  ScopeFrame *scope;
+
+  for (scope = currentScope; scope != NULL; scope = scope->parent) {
+    Symbol *symbol = st_lookupExact(name, scope->name);
+    if (symbol != NULL) return symbol;
+  }
+  return st_lookupExact(name, GLOBAL_SCOPE);
+}
 
 static void reportError(const char *name, int lineno) {
   fprintf(stderr, "ERRO SEMÂNTICO: %s LINHA: %d\n",
@@ -39,7 +58,7 @@ static ExprInfo analyzeExpression(TreeNode *node);
 static void analyzeStatement(TreeNode *node);
 
 static ExprInfo analyzeIdentifier(TreeNode *node) {
-  Symbol *symbol = st_lookup(node->attr.name, currentScope);
+  Symbol *symbol = lookupVisible(node->attr.name);
   if (symbol == NULL) {
     reportError(node->attr.name, node->lineno);
     return expressionInfo(Void, 0, 0);
@@ -65,7 +84,7 @@ static ExprInfo analyzeIdentifier(TreeNode *node) {
 }
 
 static ExprInfo analyzeCall(TreeNode *node) {
-  Symbol *function = st_lookup(node->attr.name, currentScope);
+  Symbol *function = lookupVisible(node->attr.name);
   TreeNode *argument;
   TreeNode *parameter;
   int expectedCount;
@@ -194,12 +213,34 @@ static void registerVariable(TreeNode *declaration, const char *scope,
 
 static void analyzeLocalDeclarations(TreeNode *declaration) {
   for (; declaration != NULL && !errorCount; declaration = declaration->sibling)
-    registerVariable(declaration, currentScope, VariableSymbol);
+    registerVariable(declaration, currentScope->name, VariableSymbol);
 }
 
-static void analyzeCompound(TreeNode *node) {
+static void analyzeCompound(TreeNode *node, int functionBody) {
+  ScopeFrame blockScope;
+  char *scopeName = NULL;
+
+  if (!functionBody) {
+    size_t capacity = strlen(currentFunction->attr.name) + 32;
+    scopeName = (char *)malloc(capacity);
+    if (scopeName == NULL) {
+      fprintf(stderr, "ERRO: memória insuficiente\n");
+      exit(1);
+    }
+    snprintf(scopeName, capacity, "%s#%lu", currentFunction->attr.name,
+             nextBlockScope++);
+    blockScope.name = scopeName;
+    blockScope.parent = currentScope;
+    currentScope = &blockScope;
+  }
+
   analyzeLocalDeclarations(node->child[0]);
   if (!errorCount) analyzeStatement(node->child[1]);
+
+  if (!functionBody) {
+    currentScope = blockScope.parent;
+    free(scopeName);
+  }
 }
 
 static void analyzeReturn(TreeNode *node) {
@@ -223,11 +264,8 @@ static void analyzeExpressionStatement(TreeNode *node) {
   ExprInfo value = analyzeExpression(node);
 
   if (errorCount || !value.valid) return;
-  if (value.isArray) {
+  if (value.isArray)
     reportError(node->attr.name, node->lineno);
-  } else if (node->kind.exp == CallK && value.type == Integer) {
-    reportError(node->attr.name, node->lineno);
-  }
 }
 
 static void analyzeStatement(TreeNode *node) {
@@ -242,7 +280,7 @@ static void analyzeStatement(TreeNode *node) {
 
     switch (node->kind.stmt) {
       case CompoundK:
-        analyzeCompound(node);
+        analyzeCompound(node, 0);
         break;
 
       case IfK:
@@ -274,9 +312,39 @@ static void analyzeStatement(TreeNode *node) {
   }
 }
 
+static int statementAlwaysReturns(TreeNode *node);
+
+static int statementListAlwaysReturns(TreeNode *node) {
+  for (; node != NULL; node = node->sibling)
+    if (statementAlwaysReturns(node)) return 1;
+  return 0;
+}
+
+static int statementAlwaysReturns(TreeNode *node) {
+  if (node == NULL || node->nodekind != StmtK) return 0;
+
+  switch (node->kind.stmt) {
+    case ReturnK:
+      return 1;
+
+    case CompoundK:
+      return statementListAlwaysReturns(node->child[1]);
+
+    case IfK:
+      return node->child[2] != NULL &&
+             statementListAlwaysReturns(node->child[1]) &&
+             statementListAlwaysReturns(node->child[2]);
+
+    case WhileK:
+      return 0;
+  }
+  return 0;
+}
+
 static void analyzeFunction(TreeNode *function) {
   TreeNode *parameter;
   Symbol *symbol = st_lookupExact(function->attr.name, GLOBAL_SCOPE);
+  ScopeFrame functionScope;
 
   if (symbol != NULL && symbol->declaration != function) {
     reportError(function->attr.name, function->lineno);
@@ -290,14 +358,28 @@ static void analyzeFunction(TreeNode *function) {
   }
 
   currentFunction = function;
-  currentScope = function->attr.name;
+  functionScope.name = function->attr.name;
+  functionScope.parent = NULL;
+  currentScope = &functionScope;
+  nextBlockScope = 0;
   for (parameter = function->child[0]; parameter != NULL;
        parameter = parameter->sibling) {
-    registerVariable(parameter, currentScope, VariableSymbol);
-    if (errorCount) return;
+    registerVariable(parameter, currentScope->name, VariableSymbol);
+    if (errorCount) {
+      currentScope = NULL;
+      return;
+    }
   }
 
-  analyzeStatement(function->child[1]);
+  if (function->child[1] != NULL &&
+      function->child[1]->kind.stmt == CompoundK)
+    analyzeCompound(function->child[1], 1);
+  else
+    analyzeStatement(function->child[1]);
+  if (!errorCount && function->type != Void &&
+      !statementListAlwaysReturns(function->child[1]))
+    reportError(function->attr.name, function->lineno);
+  currentScope = NULL;
 }
 
 static void checkMain(TreeNode *program) {
@@ -323,7 +405,7 @@ int semanticAnalyze(TreeNode *syntaxTree) {
   TreeNode *declaration;
 
   errorCount = 0;
-  currentScope = GLOBAL_SCOPE;
+  currentScope = NULL;
   currentFunction = NULL;
   st_init();
 

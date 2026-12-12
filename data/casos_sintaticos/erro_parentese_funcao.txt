@@ -1,0 +1,7 @@
+int identidade(int valor {
+  return valor;
+}
+
+void main(void) {
+  return;
+}

@@ -1,2 +1,2 @@
 # projeto-compilador-c-minus
-Implementação de um compilador C- utilizando Flex, Bison &amp; Tiny
+Implementação de um compilador C− em C, com Flex, Bison e geração de código intermediário TAC.
